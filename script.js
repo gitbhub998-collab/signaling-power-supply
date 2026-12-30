@@ -272,6 +272,25 @@ function setCurrentQuiz(quizIndex) {
     document.getElementById('total-idx').innerText = quizData.length.toString().padStart(2, '0');
 }
 
+const SECTION_SIZE = 25;
+
+function getSectionIndex(position) {
+    return Math.floor(position / SECTION_SIZE);
+}
+
+function getSectionBounds(sectionIndex) {
+    const start = sectionIndex * SECTION_SIZE;
+    return { start, end: Math.min(start + SECTION_SIZE, quizData.length) };
+}
+
+function isSectionStart(position) {
+    return position % SECTION_SIZE === 0;
+}
+
+function isSectionEnd(position) {
+    return position === quizData.length - 1 || (position + 1) % SECTION_SIZE === 0;
+}
+
 function render() {
     const data = quizData[index];
     document.getElementById('current-idx').innerText = (index + 1).toString().padStart(2, '0');
@@ -300,8 +319,8 @@ function render() {
     const answered = userAnswers[index] !== null;
 
     document.getElementById('btn-next').disabled = !answered;
-    document.getElementById('btn-next').innerText = (index + 1) % 25 === 0 ? "SECTION COMPLETE" : "NEXT";
-    document.getElementById('btn-prev').disabled = index === 0 || index % 25 === 0;
+    document.getElementById('btn-next').innerText = isSectionEnd(index) ? "SECTION COMPLETE" : "NEXT";
+    document.getElementById('btn-prev').disabled = index === 0 || isSectionStart(index);
 
     const btnSkip = document.getElementById('btn-skip');
     if (answered) {
@@ -355,13 +374,13 @@ function select(choice) {
 
 function move(dir) {
     if (dir < 0) {
-        if (index === 0 || index % 25 === 0) return;
+        if (index === 0 || isSectionStart(index)) return;
         index--;
         render();
         return;
     }
 
-    if ((index + 1) % 25 === 0) {
+    if (isSectionEnd(index)) {
         showCheckpoint();
         return;
     }
@@ -371,14 +390,14 @@ function move(dir) {
 }
 
 function showCheckpoint() {
-    const sectionIndex = Math.floor(index / 25);
-    const sectionStart = sectionIndex * 25;
-    const sectionEnd = Math.min(sectionStart + 25, quizData.length);
+    const sectionIndex = getSectionIndex(index);
+    const { start: sectionStart, end: sectionEnd } = getSectionBounds(sectionIndex);
+    const sectionLength = sectionEnd - sectionStart;
     const score = userAnswers
         .slice(sectionStart, sectionEnd)
         .filter((answer, offset) => answer === quizData[sectionStart + offset].correctAnswer)
         .length;
-    const passed = score > 18;
+    const passed = score * 100 > sectionLength * 72;
     const messageCategory = passed ? 'success' : 'advice';
 
     document.getElementById('quiz-ui').classList.add('hidden');
@@ -423,7 +442,7 @@ function finish() {
     document.getElementById('final-pct').innerText = pct + '%';
     updateFinalScore(score, quizData.length);
     const fb = document.getElementById('final-feedback');
-    const passed = score > 72;
+    const passed = score * 100 > quizData.length * 72;
     const category = passed ? 'resultsSuccess' : 'resultsAdvice';
     fb.innerText = getNextBeboMessage(category);
 
